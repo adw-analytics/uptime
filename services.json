@@ -1,0 +1,16 @@
+[
+  { "name": "Web store", "url": "https://store.aladwaa.com" },
+  { "name": "Revision camp page", "url": "https://live.aladwaa.com" },
+  { "name": "KSA camp page", "url": "https://live.aladwaa.com/ksa/" },
+  { "name": "Aladwaa website", "url": "https://aladwaa.com" },
+  { "name": "SES", "url": "https://ses.aladwaa.com/health", "text": "ok" },
+  { "name": "Telesales bridge", "url": "https://telesales-bridge.nmgdp.tech/health", "json": { "status": "ok" } },
+  { "name": "Sales bot", "url": "https://adw-wa.72.62.42.41.sslip.io/health", "json": { "status": "ok" } },
+  { "name": "CX bot", "url": "https://bot.nmgdp.tech/health", "json": { "status": "ok" } },
+  { "name": "CRM", "url": "https://crm.nmgdp.tech/healthz", "json": { "status": "ok" } },
+  { "name": "Chatwoot", "url": "https://support.nmgdp.tech/api", "json": { "queue_services": "ok", "data_services": "ok" } },
+  { "name": "OpenProject", "url": "https://pm.nmgdp.tech" },
+  { "name": "SMS gateway", "url": "https://aladwaa-sms-gateway.vercel.app" },
+  { "name": "YouTube publisher", "url": "https://youtube-automation-lovat.vercel.app" },
+  { "name": "Payment complaint form", "url": "https://aladwaa-payment-complaint.vercel.app" }
+]

@@ -1,0 +1,42 @@
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/5 * * * *" # every 5 min (GitHub may start it a few minutes late)
+    - cron: "17 3 * * 1" # weekly keep-alive, see the last step
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write # an open "down" issue per service that is down
+  actions: write # keep-alive
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check services
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node check.mjs
+
+      # GitHub turns off scheduled workflows in a public repo after 60 days
+      # without a commit. Re-enabling it through the API resets that clock.
+      - name: Keep the schedule alive
+        if: github.event.schedule == '17 3 * * 1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/uptime.yml/enable"
