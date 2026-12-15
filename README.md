@@ -1,11 +1,13 @@
 # Aladwaa uptime check
 
-Every 5 minutes a GitHub Action calls each service in [`services.json`](services.json). A service
-that fails twice in a row (15 s apart) is **down**:
+Every 5 minutes a GitHub Action calls each service in [`services.json`](services.json) (twice,
+15 s apart, before a run counts it as failed).
 
-- an issue **"🔴 <service> is down"** is opened with the `down` label, and Telegram gets one message;
-- when the service answers again the issue is closed with the outage length, and Telegram gets a
-  recovery message.
+- **First failed run:** an issue **"🔴 <service> is down"** is opened with the `down` label. No alert
+  yet: one GitHub runner can lose the route to a server for a run.
+- **Next run fails too:** Telegram gets one message and the issue gets the `alerted` label.
+- **Answers again:** the issue is closed. If Telegram was alerted it also gets a recovery message with
+  the outage length; a one-off failure is closed as "not planned" without any message.
 
 Nothing is sent while a service stays down or stays up. Open `down` issues = what is down now;
 closed ones = outage history. Each run's results are in the Actions run summary.

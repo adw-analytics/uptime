@@ -1,10 +1,11 @@
 // Uptime check for the Aladwaa services in services.json.
 //
-// Each service is tried twice (15 s apart) before it counts as down, so one
-// slow response does not page anyone. State lives in GitHub issues: a service
-// that goes down gets an open issue with the "down" label, closed when it
-// comes back. Telegram is told only when that changes: once when a service
-// goes down, once when it recovers.
+// Each service is tried twice (15 s apart) in a run. State lives in GitHub
+// issues: a failing service gets an open issue with the "down" label, closed
+// when it answers again. Telegram hears about it only when the next run
+// (about 5 min later) fails too: one GitHub runner can lose the route to a
+// server for a run, and that is not an outage. Then one message when it goes
+// down, one when it recovers.
 //
 // Run locally without GitHub or Telegram:  node check.mjs --dry-run
 
@@ -14,6 +15,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 const TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 15_000;
 const LABEL = "down";
+const ALERTED = "alerted"; // added once Telegram was told
 
 const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } =
   process.env;
@@ -114,24 +116,35 @@ async function main() {
   }
 
   await github("POST", "/labels", { name: LABEL, color: "d73a4a", description: "Service is down (opened by the uptime check)" });
+  await github("POST", "/labels", { name: ALERTED, color: "fbca04", description: "Telegram was alerted" });
   const open = await github("GET", `/issues?state=open&labels=${LABEL}&per_page=100`);
   const openByTitle = new Map(open.map((issue) => [issue.title, issue]));
 
   for (const r of results) {
     const issue = openByTitle.get(issueTitle(r.name));
 
+    const alerted = issue?.labels.some((label) => label.name === ALERTED);
+
     if (!r.up && !issue) {
-      const created = await github("POST", "/issues", {
+      // First failed run: note it, alert only if the next run fails too.
+      await github("POST", "/issues", {
         title: issueTitle(r.name),
         labels: [LABEL],
-        body: `**${r.url}**\n\n${r.problem}\n\nThe uptime check closes this issue when the service answers again.`,
+        body: `**${r.url}**\n\n${r.problem}\n\nFailed one check. Telegram is alerted if the next check fails too; the issue closes when the service answers again.`,
       });
-      await telegram(`🔴 DOWN: ${r.name}\n${r.url}\n${r.problem}\n\n${created.html_url}`);
+    } else if (!r.up && !alerted) {
+      await github("POST", `/issues/${issue.number}/labels`, { labels: [ALERTED] });
+      await github("POST", `/issues/${issue.number}/comments`, { body: `Still down: ${r.problem}. Telegram alerted.` });
+      await telegram(`🔴 DOWN: ${r.name}\n${r.url}\n${r.problem}\nFailing for about ${minutesSince(issue.created_at)} min.\n\n${issue.html_url}`);
     } else if (r.up && issue) {
       const minutes = minutesSince(issue.created_at);
-      await github("POST", `/issues/${issue.number}/comments`, { body: `✅ Back up after about ${minutes} min.` });
-      await github("PATCH", `/issues/${issue.number}`, { state: "closed", state_reason: "completed" });
-      await telegram(`✅ RECOVERED: ${r.name}\nDown for about ${minutes} min.\n${r.url}`);
+      if (alerted) {
+        await github("POST", `/issues/${issue.number}/comments`, { body: `✅ Back up after about ${minutes} min.` });
+        await telegram(`✅ RECOVERED: ${r.name}\nDown for about ${minutes} min.\n${r.url}`);
+      } else {
+        await github("POST", `/issues/${issue.number}/comments`, { body: "✅ Answered on the next check: a one-off failure, no alert sent." });
+      }
+      await github("PATCH", `/issues/${issue.number}`, { state: "closed", state_reason: alerted ? "completed" : "not_planned" });
     }
   }
 }
