@@ -8,10 +8,12 @@
 // down, one when it recovers.
 //
 // Run locally without GitHub or Telegram:  node check.mjs --dry-run
+// Send one Telegram test message and stop:  node check.mjs --test-alert
 
 import { readFile, appendFile } from "node:fs/promises";
 
 const DRY_RUN = process.argv.includes("--dry-run");
+const TEST_ALERT = process.argv.includes("--test-alert");
 const TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 15_000;
 const LABEL = "down";
@@ -80,14 +82,19 @@ async function github(method, path, body) {
 async function telegram(text) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     console.warn("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set: alert not sent");
-    return;
+    return false;
   }
-  const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const token = TELEGRAM_BOT_TOKEN.trim().replace(/^bot/, "");
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID.trim(), text, disable_web_page_preview: true }),
   });
-  if (!res.ok) console.error(`Telegram: HTTP ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    console.log(`Telegram refused the message: HTTP ${res.status} ${body.description || ""}`);
+  }
+  return res.ok;
 }
 
 const issueTitle = (name) => `🔴 ${name} is down`;
@@ -149,4 +156,10 @@ async function main() {
   }
 }
 
-await main();
+if (TEST_ALERT) {
+  const sent = await telegram("✅ Uptime monitor test: alerts reach this chat.");
+  console.log(sent ? "Test alert sent." : "Test alert NOT sent.");
+  process.exitCode = sent ? 0 : 1;
+} else {
+  await main();
+}
