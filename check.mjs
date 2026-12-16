@@ -82,7 +82,7 @@ async function github(method, path, body) {
 async function telegram(text) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     console.warn("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set: alert not sent");
-    return;
+    return false;
   }
   const token = TELEGRAM_BOT_TOKEN.trim().replace(/^bot/, "");
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -90,7 +90,11 @@ async function telegram(text) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID.trim(), text, disable_web_page_preview: true }),
   });
-  if (!res.ok) console.error(`Telegram: HTTP ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    console.log(`Telegram refused the message: HTTP ${res.status} ${body.description || ""}`);
+  }
+  return res.ok;
 }
 
 const issueTitle = (name) => `🔴 ${name} is down`;
