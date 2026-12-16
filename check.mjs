@@ -8,10 +8,12 @@
 // down, one when it recovers.
 //
 // Run locally without GitHub or Telegram:  node check.mjs --dry-run
+// Send one Telegram test message and stop:  node check.mjs --test-alert
 
 import { readFile, appendFile } from "node:fs/promises";
 
 const DRY_RUN = process.argv.includes("--dry-run");
+const TEST_ALERT = process.argv.includes("--test-alert");
 const TIMEOUT_MS = 20_000;
 const RETRY_DELAY_MS = 15_000;
 const LABEL = "down";
@@ -147,6 +149,12 @@ async function main() {
       await github("PATCH", `/issues/${issue.number}`, { state: "closed", state_reason: alerted ? "completed" : "not_planned" });
     }
   }
+}
+
+if (TEST_ALERT) {
+  const sent = await telegram("✅ Uptime monitor test: alerts reach this chat.");
+  console.log(sent ? "Test alert sent." : "Test alert NOT sent.");
+  process.exit(sent ? 0 : 1);
 }
 
 await main();
