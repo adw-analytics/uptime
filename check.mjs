@@ -84,10 +84,11 @@ async function telegram(text) {
     console.warn("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set: alert not sent");
     return;
   }
-  const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const token = TELEGRAM_BOT_TOKEN.trim().replace(/^bot/, "");
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID.trim(), text, disable_web_page_preview: true }),
   });
   if (!res.ok) console.error(`Telegram: HTTP ${res.status} ${await res.text()}`);
 }
@@ -154,7 +155,7 @@ async function main() {
 if (TEST_ALERT) {
   const sent = await telegram("✅ Uptime monitor test: alerts reach this chat.");
   console.log(sent ? "Test alert sent." : "Test alert NOT sent.");
-  process.exit(sent ? 0 : 1);
+  process.exitCode = sent ? 0 : 1;
+} else {
+  await main();
 }
-
-await main();
